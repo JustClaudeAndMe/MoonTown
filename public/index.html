@@ -503,6 +503,7 @@ let wRi=0,wDi=0,wSpT=0;
 function spawnSplash(x,z,cnt=5,vyBase=2.4,col=0x7dd3fc){
   const r=wRipples[wRi++%wRipples.length];r.position.set(x,.13,z);r.scale.setScalar(.6);r.userData.t=.9;r.material.opacity=.7;
   for(let k=0;k<cnt;k++){const d=wDrops[wDi++%wDrops.length];d.visible=true;d.material.color.setHex(col);d.position.set(x+(Math.random()-.5)*.7,.35,z+(Math.random()-.5)*.7);const a=Math.random()*6.28,sp=0.8+Math.random()*2.2;d.userData={vx:Math.cos(a)*sp,vy:vyBase+Math.random()*1.8,vz:Math.sin(a)*sp,t:.75}}
+}
 
 // ── v12: MOON ROCKET LAUNCH PAD (5-sec countdown + liftoff + aerial tour!) ──
 const rocketPad={x:56,z:-56};
@@ -788,7 +789,7 @@ function mkHeadlight(parent,col=0xfff7cc,len=11,w=5.5){
   const o=new THREE.Mesh(new THREE.PlaneGeometry(w,len),new THREE.MeshBasicMaterial({map:tx,color:col,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false}));
   o.rotation.x=-Math.PI/2;o.rotation.z=Math.PI;o.position.set(0,.09,len/2+2.0);parent.add(o);return o;
 }
-const hlRover=mkHeadlight(myRover,0xfff7cc,12,6.2);
+let hlRover=null;
 const hlCop=mkHeadlight(copCar,0x93c5fd,12,6.0);
 const hlPatrol=mkHeadlight(patrolCar,0x93c5fd,12,6.0);
 
@@ -894,7 +895,6 @@ for(let rx=-32;rx<=36;rx+=6)m(box,0xf8fafc,S,rx,.065,44,2.8,.02,.22);
 
 
 
-}
 // Realistic mining quarry & brick yard
 m(box,0x334155,S,mine.x,.12,mine.z,10.5,.24,8.5);
 for(const sx of[-4.5,4.5]){m(cyl,0x94a3b8,S,mine.x+sx,2.5,mine.z-3.2,.16,5,.16)}
@@ -921,6 +921,7 @@ function rover(c){const g=new THREE.Group(),b=new THREE.Group();g.add(b);const p
 let db,id,me,players={},tiles={},offers={},seen={},car=false,busy=false,ready=0,near=null,to=null,speed=0,q=Promise.resolve();
 const town=group(0,0),others={};
 const hero=person(0xf97316),myRover=rover(0xef4444);S.add(hero,myRover);myRover.position.set(5,0,4);
+hlRover=mkHeadlight(myRover,0xfff7cc,12,6.2);
 const crates=[];for(let i=0;i<14;i++){const c=m(box,0xd97706,S,-8+(i%7)*2.2,.6,-9-(i/7|0)*2.2,1.2,1.2,1.2);c.userData.v=new THREE.Vector3();crates.push(c)}
 function hit(p,c,r){const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz);if(d>=r||d===0)return;const nx=dx/d,nz=dz/d,vn=vx*nx+vz*nz;p.x=c.x+nx*r;p.z=c.z+nz*r;if(vn<0){vx-=1.6*vn*nx;vz-=1.6*vn*nz;speed*=.5;if(vn<-8)impact(p,0xffaa33)}}
 function physics(p,dt){
@@ -1253,7 +1254,7 @@ const tileTex=paint(64,64,g=>{g.fillStyle='#ddd';g.fillRect(0,0,64,64);g.fillSty
 const awning=new THREE.MeshStandardMaterial({map:paint(64,8,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,8);g.fillStyle='#dc2626';g.fillRect(0,0,32,8)},5,1),roughness:.8});
 const tri=new THREE.Shape();tri.moveTo(-3.2,0);tri.lineTo(3.2,0);tri.lineTo(0,2.2);const gable=new THREE.ExtrudeGeometry(tri,{depth:6.8,bevelEnabled:false});gable.translate(0,0,-3.4);
 const roofMat=new THREE.MeshStandardMaterial({color:0x9a4a32,map:tileTex,roughness:.85}),glass=pbr(0x60a5fa,.05,.7),walls={},signs={};
-function sign(p,text,x,y,z,w){const t=signs[text]||(signs[text]=paint(256,48,g=>{g.fillStyle='#111827';g.fillRect(0,0,256,48);g.fillStyle='#fff';g.font='bold 28px system-ui';g.textAlign='center';g.fillText(text,128,34)},1,1));const o=new THREE.Mesh(new THREE.PlaneGeometry(w,w*48/256),new THREE.MeshBasicMaterial({map:t}));o.position.set(x,y,z);p.add(o)}
+function sign(p,text,x,y,z,w){const t=signs[text]||(signs[text]=paint(256,48,g=>{g.fillStyle='#111827';g.fillRect(0,0,256,48);g.fillStyle='#fff';g.font='bold 28px system-ui';g.textAlign='center';g.fillText(text,128,34)},1,1));const o=new THREE.Mesh(new THREE.PlaneGeometry(w,w*48/256),new THREE.MeshBasicMaterial({map:t}));o.position.set(x,y,z);p.add(o);return o}
 function bump(src,k){const w=src.width,d=src.getContext('2d').getImageData(0,0,w,w).data,at=(x,y)=>d[(((y+w)%w)*w+((x+w)%w))*4];return paint(w,w,g=>{const o=g.createImageData(w,w);for(let y=0;y<w;y++)for(let x=0;x<w;x++){const a=(at(x-1,y)-at(x+1,y))/255*k,b=(at(x,y+1)-at(x,y-1))/255*k,l=Math.hypot(a,b,1);o.data.set([(a/l*.5+.5)*255,(b/l*.5+.5)*255,(1/l*.5+.5)*255,255],(y*w+x)*4)}g.putImageData(o,0,0)},1,1)}
 const worn=paint(128,128,g=>{g.fillStyle='#807a72';g.fillRect(0,0,128,128);for(let r=0;r<8;r++)for(let i=-1;i<4;i++){const v=195+Math.random()*55|0,x=i*32+(r%2)*16,y=r*16;g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(x+1,y+1,30,14);for(let j=0;j<7;j++){g.fillStyle=j%2?'#fff':'#8f887d';g.fillRect(x+1+Math.random()*27,y+(j<4?1:13),1+Math.random()*3,2)}}},1,1),wornN=bump(worn.image,1.5),tileN=bump(tileTex.image,2);
 const aoTex=paint(128,128,g=>{g.shadowColor='#000';g.shadowBlur=18;g.fillStyle='rgba(0,0,0,.6)';g.fillRect(22,22,84,84)},1,1);
@@ -2024,7 +2025,7 @@ function update(dt){if(freeze>0){freeze-=dt;return}
    for(const lr of lmRings){lr.rg.material.opacity=pulse*nightBoost;lr.bm.material.opacity=nightBoost*0.1}
  }
  if(typeof starMat!=='undefined')starMat.opacity=0.68+Math.sin(nowS*1.8)*0.22;
- hlRover.material.opacity=car?nightBoost*0.85:nightBoost*0.35;
+ if(hlRover)hlRover.material.opacity=car?nightBoost*0.85:nightBoost*0.35;
  hlCop.material.opacity=nightBoost*0.65;
  hlPatrol.material.opacity=nightBoost*0.82;
  // Track Sun Halo smoothly with directional sun light
